@@ -1,12 +1,6 @@
-export function parseVietnameseMoneyToVnd(value) {
+export function parseNumericValue(value) {
   if (!value || typeof value !== "string") return null;
-
-  const cleaned = value
-    .replace("₫", "")
-    .replace(/\s/g, "")
-    .trim()
-    .toLowerCase();
-
+  const cleaned = value.replace(/\s/g, "").trim().toLowerCase();
   if (!cleaned) return null;
 
   let multiplier = 1;
@@ -31,12 +25,37 @@ export function parseVietnameseMoneyToVnd(value) {
   return Math.round(number * multiplier);
 }
 
-export function parseSalesCount(value) {
+export function parseVietnameseMoneyToVnd(value) {
   if (!value || typeof value !== "string") return null;
+  const withoutVnd = value.replace("₫", "").trim();
+  return parseNumericValue(withoutVnd);
+}
 
-  const cleaned = value.replace(/[^\d]/g, "");
+export function parsePriceRange(value) {
+  if (!value || typeof value !== "string") return { min: null, max: null };
+  const parts = value.split("-").map(p => p.trim());
+  if (parts.length === 1) {
+    const val = parseVietnameseMoneyToVnd(parts[0]);
+    return { min: val, max: val };
+  } else if (parts.length === 2) {
+    const min = parseVietnameseMoneyToVnd(parts[0]);
+    const max = parseVietnameseMoneyToVnd(parts[1]);
+    return { min, max };
+  }
+  return { min: null, max: null };
+}
+
+export function parsePercentage(value) {
+  if (!value || typeof value !== "string") return null;
+  const cleaned = value.replace("%", "").replace(/\s/g, "").trim();
   if (!cleaned) return null;
-
-  const number = Number(cleaned);
+  const normalizedNumber = cleaned.replace(",", ".");
+  const number = Number(normalizedNumber);
   return Number.isNaN(number) ? null : number;
 }
+
+export function parseSalesCount(value) {
+  if (!value || typeof value !== "string") return null;
+  return parseNumericValue(value);
+}
+

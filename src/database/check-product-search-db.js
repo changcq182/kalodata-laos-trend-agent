@@ -28,23 +28,25 @@ if (runs.length > 0) {
   const products = db
     .prepare(`
       SELECT 
-        id,
-        run_id,
-        keyword,
         rank,
         product_name,
-        price_text,
         revenue_text,
-        revenue_growth_rate_text,
+        revenue_vnd,
         item_sold_text,
+        item_sold_count,
         avg_unit_price_text,
-        most_viewed_video,
-        creator_count_text,
-        launch_date,
+        avg_unit_price_vnd,
+        revenue_growth_rate_text,
+        revenue_growth_rate,
         creator_conversion_rate_text,
+        creator_conversion_rate,
+        price_text,
+        price_min_vnd,
+        price_max_vnd,
+        creator_count_text,
+        creator_count,
         video_revenue_text,
-        source_section,
-        collected_at
+        video_revenue_vnd
       FROM product_search_results
       WHERE run_id = ?
       ORDER BY rank ASC

@@ -1,4 +1,4 @@
-import { parseVietnameseMoneyToVnd, parseSalesCount } from "../utils/number-parser.js";
+import { parseVietnameseMoneyToVnd, parseSalesCount, parsePriceRange, parsePercentage, parseNumericValue } from "../utils/number-parser.js";
 import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
@@ -140,7 +140,16 @@ export function insertProductSearchResults(db, runId, products, collectedAt) {
       video_revenue_text,
       source_section,
       collected_at,
-      raw_json
+      raw_json,
+      price_min_vnd,
+      price_max_vnd,
+      revenue_vnd,
+      revenue_growth_rate,
+      item_sold_count,
+      avg_unit_price_vnd,
+      creator_count,
+      creator_conversion_rate,
+      video_revenue_vnd
     )
     VALUES (
       @run_id,
@@ -159,12 +168,22 @@ export function insertProductSearchResults(db, runId, products, collectedAt) {
       @video_revenue_text,
       @source_section,
       @collected_at,
-      @raw_json
+      @raw_json,
+      @price_min_vnd,
+      @price_max_vnd,
+      @revenue_vnd,
+      @revenue_growth_rate,
+      @item_sold_count,
+      @avg_unit_price_vnd,
+      @creator_count,
+      @creator_conversion_rate,
+      @video_revenue_vnd
     )
   `);
 
   const insertMany = db.transaction((items) => {
     for (const product of items) {
+      const priceRange = parsePriceRange(product.price);
       stmt.run({
         run_id: runId,
         keyword: product.keyword,
@@ -182,7 +201,16 @@ export function insertProductSearchResults(db, runId, products, collectedAt) {
         video_revenue_text: product.video_revenue,
         source_section: product.source_section,
         collected_at: collectedAt,
-        raw_json: JSON.stringify(product)
+        raw_json: JSON.stringify(product),
+        price_min_vnd: priceRange.min,
+        price_max_vnd: priceRange.max,
+        revenue_vnd: parseVietnameseMoneyToVnd(product.revenue),
+        revenue_growth_rate: parsePercentage(product.revenue_growth_rate),
+        item_sold_count: parseNumericValue(product.item_sold),
+        avg_unit_price_vnd: parseVietnameseMoneyToVnd(product.avg_unit_price),
+        creator_count: parseNumericValue(product.creator_count),
+        creator_conversion_rate: parsePercentage(product.creator_conversion_rate),
+        video_revenue_vnd: parseVietnameseMoneyToVnd(product.video_revenue)
       });
     }
   });
