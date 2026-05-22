@@ -13,6 +13,8 @@ dotenv.config();
 
 const CDP_ENDPOINT = process.env.CDP_ENDPOINT || "http://172.30.128.1:9223";
 const OUTPUT_DIR = "data/exports";
+const SCREENSHOT_DIR = "data/screenshots";
+const TARGET_URL = "https://www.kalodata.com/explore";
 
 function parseTopProductsFromText(text) {
   const lines = text
@@ -20,14 +22,14 @@ function parseTopProductsFromText(text) {
     .map((line) => line.trim())
     .filter(Boolean);
 
-  const startIndex = lines.findIndex((line) => line === "Top sản phẩm");
+  const startIndex = lines.findIndex((line) => line.includes("Top sản phẩm"));
 
   if (startIndex === -1) {
     return {
       found: false,
       reason: "Cannot find 'Top sản phẩm' section",
       products: [],
-      rawSectionLines: lines.slice(0, 200)
+      rawLines: lines.slice(0, 200)
     };
   }
 
@@ -40,7 +42,7 @@ function parseTopProductsFromText(text) {
     const name = sectionLines[i];
 
     const isSkipLine =
-      name === "Top sản phẩm" ||
+      name.includes("Top sản phẩm") ||
       name === "Nhiều hơn" ||
       /^\(.+~.+\)$/.test(name) ||
       name === "Doanh thu" ||
@@ -85,8 +87,67 @@ function parseTopProductsFromText(text) {
   return {
     found: true,
     products,
-    rawSectionLines: sectionLines.slice(0, 120)
+    rawSectionLines: sectionLines.slice(0, 160)
   };
+}
+
+async function saveFailureDebug(page, parsed) {
+  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+
+  const debug = await page.evaluate(() => ({
+    url: location.href,
+    title: document.title,
+    bodyText: document.body?.innerText?.slice(0, 12000) || ""
+  }));
+
+  const timestamp = Date.now();
+  const debugPath = path.join(OUTPUT_DIR, `collect-failed-debug-${timestamp}.json`);
+  const screenshotPath = path.join(SCREENSHOT_DIR, `collect-failed-${timestamp}.png`);
+
+  fs.writeFileSync(
+    debugPath,
+    JSON.stringify(
+      {
+        ...debug,
+        parser_result: parsed
+      },
+      null,
+      2
+    ),
+    "utf8"
+  );
+
+  await page.screenshot({
+    path: screenshotPath,
+    fullPage: true
+  });
+
+  console.log("Failure debug JSON:", debugPath);
+  console.log("Failure screenshot:", screenshotPath);
+}
+
+async function prepareExplorePage(page) {
+  console.log("Navigating to:", TARGET_URL);
+
+  await page.goto(TARGET_URL, {
+    waitUntil: "domcontentloaded",
+    timeout: 30000
+  });
+
+  await page.waitForTimeout(3000);
+
+  // Scroll để kích hoạt lazy-load nếu block Top sản phẩm chưa render ngay.
+  await page.mouse.wheel(0, 700);
+  await page.waitForTimeout(1500);
+  await page.mouse.wheel(0, -700);
+  await page.waitForTimeout(3000);
+
+  // Không throw ngay nếu không thấy, vì ta còn parser/debug phía sau.
+  await page.getByText("Top sản phẩm").first().waitFor({
+    state: "visible",
+    timeout: 15000
+  }).catch(() => {});
 }
 
 async function main() {
@@ -103,19 +164,23 @@ async function main() {
 
   const page = context.pages()[0] || await context.newPage();
 
-  await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-  await page.waitForTimeout(3000);
+  await prepareExplorePage(page);
 
-  const pageData = await page.evaluate(() => {
-    return {
-      url: location.href,
-      title: document.title,
-      bodyText: document.body?.innerText || ""
-    };
-  });
+  const pageData = await page.evaluate(() => ({
+    url: location.href,
+    title: document.title,
+    bodyText: document.body?.innerText || ""
+  }));
 
   const collectedAt = new Date().toISOString();
   const parsed = parseTopProductsFromText(pageData.bodyText);
+
+  if (!parsed.found || parsed.products.length === 0) {
+    await saveFailureDebug(page, parsed);
+    throw new Error(
+      `No products collected. Current URL: ${pageData.url}. Parser reason: ${parsed.reason || "Unknown"}`
+    );
+  }
 
   const output = {
     source: "kalodata",
@@ -125,7 +190,7 @@ async function main() {
     source_section: "explore_top_products",
     started_at: startedAt,
     collected_at: collectedAt,
-    parser: "explore_top_products_v2_sqlite",
+    parser: "explore_top_products_v3_wait_scroll_debug",
     product_count: parsed.products.length,
     ...parsed
   };

@@ -16,7 +16,12 @@
     "migrate-normalized-fields": "node src/database/migrate-normalized-product-fields.js",
     "migrate-evaluations": "node src/database/migrate-evaluations.js",
     "evaluate-products": "node src/evaluator/evaluate-products.js",
-    "export-report": "node src/reports/export-evaluation-report.js"
+    "export-report": "node src/reports/export-evaluation-report.js",
+    "pipeline": "node src/run-pipeline.js",
+    "inspect-product": "node src/collector/inspect-product-page.js",
+    "submit-product": "node src/collector/submit-product-page.js",
+    "search-product": "node src/collector/search-product-page.js",
+    "collect-product-search": "node src/collector/collect-product-search.js"
   },
   "keywords": [],
   "author": "",
