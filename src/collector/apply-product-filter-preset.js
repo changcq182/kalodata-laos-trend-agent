@@ -8,6 +8,7 @@ import {
   finishCollectionRun,
   insertProductSearchResults
 } from "../database/db.js";
+import { PRESETS } from "../config/product-filter-presets.js";
 
 dotenv.config();
 
@@ -15,7 +16,7 @@ const CDP_ENDPOINT = process.env.CDP_ENDPOINT || "http://172.30.128.1:9223";
 const OUTPUT_DIR = "data/exports";
 const SCREENSHOT_DIR = "data/screenshots";
 const TARGET_URL = "https://www.kalodata.com/product";
-const KEYWORD = "กระเป๋า";
+let KEYWORD = "กระเป๋า";
 
 const PAGE_LOAD_TIMEOUT = 30000;
 const ELEMENT_TIMEOUT = 30000;
@@ -601,65 +602,6 @@ async function applyFilterValue(page, filterRegex, minVal, maxVal, optionRegex) 
   }
 }
 
-const PRESETS = {
-  laos_safe_product_v0: {
-    name: "laos_safe_product_v0",
-    fileKey: "laos-safe-v0",
-    filters: [
-      {
-        name: "Lượt bán",
-        regex: /^(Lượt bán|Sales)$/,
-        min: 500,
-        max: null,
-        option: null
-      },
-      {
-        name: "Tỉ lệ tăng trưởng doanh thu",
-        regex: /^(Tỉ lệ tăng trưởng doanh thu|Revenue Growth Rate)$/,
-        min: null,
-        max: null,
-        option: /^>0%$/,
-        fallbackMin: 0
-      }
-    ]
-  },
-  laos_safe_product_v1: {
-    name: "laos_safe_product_v1",
-    fileKey: "laos-safe-v1",
-    filters: [
-      {
-        name: "Lượt bán",
-        regex: /^(Lượt bán|Sales)$/,
-        min: 500,
-        max: null,
-        option: null
-      },
-      {
-        name: "Tỉ lệ tăng trưởng doanh thu",
-        regex: /^(Tỉ lệ tăng trưởng doanh thu|Revenue Growth Rate)$/,
-        min: null,
-        max: null,
-        option: /^>0%$/,
-        fallbackMin: 0
-      },
-      {
-        name: "Đơn giá bình quân",
-        regex: /Đơn giá bình quân|Avg\. Unit Price/,
-        min: null,
-        max: 300000,
-        option: null
-      },
-      {
-        name: "Tỷ lệ chuyển đổi của Nhà sáng tạo",
-        regex: /Tỷ lệ chuyển đổi của Nhà sáng tạo|Creator Conversion/,
-        min: null,
-        max: null,
-        option: /45%-75%/
-      }
-    ]
-  }
-};
-
 async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -670,6 +612,8 @@ async function main() {
     throw new Error(`Preset "${PRESET_NAME}" not found. Valid options: ${Object.keys(PRESETS).join(", ")}`);
   }
   console.log(`Using preset: ${preset.name}`);
+
+  KEYWORD = process.env.SEARCH_KEYWORD || preset.defaultKeyword || "กระเป๋า";
 
   const db = initDb();
   const startedAt = new Date().toISOString();

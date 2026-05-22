@@ -30,7 +30,8 @@
     "check-product-search-evaluations": "node src/database/check-product-search-evaluations.js",
     "export-product-search-report": "node src/reports/export-product-search-report.js",
     "inspect-product-filters": "node src/collector/inspect-product-filters.js",
-    "apply-product-filter-preset": "node src/collector/apply-product-filter-preset.js"
+    "apply-product-filter-preset": "node src/collector/apply-product-filter-preset.js",
+    "run-keyword-batch": "node src/run-keyword-batch.js"
   },
   "keywords": [],
   "author": "",
