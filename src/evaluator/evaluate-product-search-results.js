@@ -14,10 +14,12 @@ function scoreTrend(product) {
   else if (product.revenue_vnd >= 100_000_000) score += 10;
   else if (product.revenue_vnd >= 10_000_000) score += 5;
 
-  // 2. Revenue growth rate (max 15)
+  // 2. Revenue growth rate (max 15, severe penalty for drops)
   if (product.revenue_growth_rate >= 100) score += 15;
   else if (product.revenue_growth_rate >= 50) score += 10;
   else if (product.revenue_growth_rate >= 10) score += 5;
+  else if (product.revenue_growth_rate >= 0) score += 2;
+  else if (product.revenue_growth_rate <= -50) score -= 20;
   else if (product.revenue_growth_rate < 0) score -= 10;
 
   // 3. Item sold count (max 20)
@@ -49,40 +51,47 @@ function scoreLaosFit(product) {
   const name = String(product.product_name || "").toLowerCase();
   const keyword = String(product.keyword || "").toLowerCase();
 
-  // Price fit (max increase: 20, max decrease: -20)
+  // Price fit (max increase: 20, max decrease: -25)
   const avgPrice = product.avg_unit_price_vnd || ((product.price_min_vnd + product.price_max_vnd) / 2) || 0;
   if (avgPrice > 0) {
-    if (avgPrice <= 150_000) score += 20;
-    else if (avgPrice <= 400_000) score += 15;
-    else if (avgPrice <= 800_000) score += 5;
-    else if (avgPrice >= 1_500_000) score -= 20;
+    if (avgPrice <= 100_000) score += 20;
+    else if (avgPrice <= 250_000) score += 15;
+    else if (avgPrice <= 500_000) score += 5;
+    else if (avgPrice <= 1_000_000) score -= 10;
+    else score -= 25;
   }
 
-  // Keywords that represent light, easy to ship, easy content (e.g. bags, accessories, simple cosmetics, clothes)
-  const positiveKeywords = [
-    "túi", "bag", "กระเป๋า",
-    "mũ", "hat", "kính", "glasses",
-    "áo", "quần", "shirt", "pants", "dress", "váy",
-    "skincare", "kem", "son", "lipstick", "cosmetic",
-    "phụ kiện", "accessory", "accessories",
-    "nhỏ", "nhẹ", "mini"
-  ];
-
-  if (containsAny(name, positiveKeywords) || containsAny(keyword, positiveKeywords)) {
+  // Matches search intent keyword (e.g. keyword is bag/túi/กระเป๋า)
+  const isBag = containsAny(name, ["túi", "bag", "กระเป๋า", "backpack", "balo", "clutch", "ví nam", "ví nữ", "wallet", "pouch"]);
+  if (isBag) {
     score += 15;
   }
 
-  // Avoid heavy items, large brand electronics, massive home furniture
-  const negativeKeywords = [
-    "iphone", "samsung", "apple", "xiaomi", "ipad", "laptop", "tivi", "tv",
-    "tủ lạnh", "refrigerator", "máy giặt", "washing machine",
-    "nệm", "đệm", "mattress", "giường", "bed", "sofa", "bàn ăn",
-    "tạ", "dumbbell", "sắt", "thép", "iron", "steel",
-    "nặng", "heavy"
+  // Light, easy to transport and demo content
+  const lightEasyKeywords = [
+    "áo", "quần", "shirt", "pants", "dress", "váy", "t-shirt", "jeans", "skirt",
+    "skincare", "kem", "son", "lipstick", "cosmetic", "serum", "cleanser", "toner",
+    "phụ kiện", "accessory", "accessories", "kính", "glasses", "vòng", "ring",
+    "nhỏ", "nhẹ", "mini"
   ];
+  if (containsAny(name, lightEasyKeywords)) {
+    score += 10;
+  }
 
-  if (containsAny(name, negativeKeywords)) {
-    score -= 25;
+  // Unbranded or no brand dependency
+  const brandKeywords = [
+    "iphone", "apple", "samsung", "xiaomi", "sony", "nike", "adidas", "gucci", "chanel", "louis vuitton", "lv", "dior", "hermes"
+  ];
+  if (containsAny(name, brandKeywords)) {
+    score -= 15;
+  }
+
+  // Heavy/bulky items (difficult/expensive to ship to Laos)
+  const heavyBulkyKeywords = [
+    "tủ", "cabinet", "giường", "bed", "sofa", "bàn", "table", "nệm", "mattress", "xe máy", "motorcycle", "tạ", "dumbbell", "sắt", "thép", "iron", "steel", "nặng", "heavy"
+  ];
+  if (containsAny(name, heavyBulkyKeywords)) {
+    score -= 20;
   }
 
   return Math.max(0, Math.min(score, 100));
@@ -91,18 +100,19 @@ function scoreLaosFit(product) {
 function scoreRisk(product) {
   let score = 15; // base risk
   const name = String(product.product_name || "").toLowerCase();
+  const keyword = String(product.keyword || "").toLowerCase();
 
-  // Brands risk (high risk of copycat/copyright/authenticity)
+  // Brands risk (authenticity/copyright issues)
   const brandKeywords = [
-    "iphone", "apple", "samsung", "xiaomi", "sony", "dell", "hp", "asus", "nike", "adidas", "gucci", "chanel", "louis vuitton", "lv"
+    "iphone", "apple", "samsung", "xiaomi", "sony", "dell", "hp", "asus", "nike", "adidas", "gucci", "chanel", "louis vuitton", "lv", "dior", "hermes"
   ];
   if (containsAny(name, brandKeywords)) {
     score += 35;
   }
 
-  // Health/Supplement/Food risk (regulatory import issues in Laos)
+  // Food/supplement/health risk
   const healthKeywords = [
-    "thực phẩm", "supplement", "protein", "lactose", "sữa", "milk", "thuốc", "medicine", "vitamin", "sức khỏe", "health", "diet", "giảm cân", "ăn kiêng", "collagen"
+    "thực phẩm", "supplement", "protein", "lactose", "sữa", "milk", "thuốc", "medicine", "vitamin", "sức khỏe", "health", "diet", "giảm cân", "ăn kiêng", "collagen", "sâm", "ginseng"
   ];
   if (containsAny(name, healthKeywords)) {
     score += 30;
@@ -110,13 +120,13 @@ function scoreRisk(product) {
 
   // Heavy/bulky risk
   const heavyKeywords = [
-    "tủ", "cabinet", "giường", "bed", "sofa", "bàn", "table", "nệm", "mattress", "xe máy", "motorcycle", "tủ lạnh", "máy giặt"
+    "tủ", "cabinet", "giường", "bed", "sofa", "bàn", "table", "nệm", "mattress", "xe máy", "motorcycle", "tạ", "dumbbell", "sắt", "thép", "iron", "steel", "nặng", "heavy", "máy giặt", "tủ lạnh"
   ];
   if (containsAny(name, heavyKeywords)) {
     score += 20;
   }
 
-  // Fragile risk (glass, mirrors, ceramics)
+  // Fragile risk
   const fragileKeywords = [
     "kính", "glass", "gương", "mirror", "gốm", "ceramic", "sứ", "porcelain", "dễ vỡ", "fragile"
   ];
@@ -124,39 +134,126 @@ function scoreRisk(product) {
     score += 15;
   }
 
-  // High price risk
+  // Price risk
   const avgPrice = product.avg_unit_price_vnd || ((product.price_min_vnd + product.price_max_vnd) / 2) || 0;
   if (avgPrice >= 1_500_000) {
     score += 20;
+  } else if (avgPrice >= 700_000) {
+    score += 10;
+  }
+
+  // Deep negative growth risk
+  if (product.revenue_growth_rate <= -50) {
+    score += 20;
+  } else if (product.revenue_growth_rate < 0) {
+    score += 10;
+  }
+
+  // Launch date too old risk (> 6 months or > 1 year)
+  if (product.launch_date) {
+    const parts = product.launch_date.split("/");
+    if (parts.length === 3) {
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10) - 1;
+      const year = parseInt(parts[2], 10);
+      const launchDate = new Date(year, month, day);
+      const now = new Date();
+      const ageInDays = (now - launchDate) / (1000 * 60 * 60 * 24);
+      if (ageInDays > 365) {
+        score += 15;
+      } else if (ageInDays > 180) {
+        score += 8;
+      }
+    }
+  }
+
+  // Keyword intent mismatch
+  const isBag = containsAny(name, ["túi", "bag", "กระเป๋า", "backpack", "balo", "clutch", "ví nam", "ví nữ", "wallet", "pouch"]);
+  if (!isBag && keyword.includes("กระเป๋า")) {
+    score += 15;
   }
 
   return Math.max(0, Math.min(score, 100));
 }
 
-function makeDecision({ trend_score, laos_fit_score, risk_score }) {
+function makeDecision(product, { trend_score, laos_fit_score, risk_score }) {
   const final_score = Math.round(
     trend_score * 0.45 + laos_fit_score * 0.35 - risk_score * 0.2
   );
 
   let decision = "reject";
 
-  if (risk_score >= 55 || laos_fit_score < 45) {
+  if (risk_score >= 60) {
     decision = "reject";
-  } else if (final_score >= 60 && laos_fit_score >= 60 && risk_score < 40) {
-    decision = "shortlist";
-  } else if (final_score >= 40) {
-    decision = "watch";
+  } else if (laos_fit_score < 45) {
+    decision = "reject";
+  } else if (final_score < 45) {
+    decision = "reject";
+  } else {
+    let canShortlist = true;
+
+    // Rule 5: revenue_growth_rate <= -50% cannot shortlist
+    if (product.revenue_growth_rate <= -50) {
+      canShortlist = false;
+    }
+
+    // Rule 6: price_min_vnd > 700000 cannot shortlist
+    if (product.price_min_vnd > 700_000) {
+      canShortlist = false;
+    }
+
+    // Rule 7: shortlist conditions
+    if (final_score >= 65 && laos_fit_score >= 70 && risk_score <= 30 && canShortlist) {
+      decision = "shortlist";
+    } else if (final_score >= 45) {
+      decision = "watch";
+    } else {
+      decision = "reject";
+    }
   }
 
   return { final_score, decision };
 }
 
-function buildReason(product, scores) {
+function buildReason(product, scores, decision) {
   const reasons = [];
 
-  reasons.push(`Trend score ${scores.trend_score}/100 based on revenue (${product.revenue_text}), sales (${product.item_sold_text}), and video engagement.`);
-  reasons.push(`Laos fit score ${scores.laos_fit_score}/100 based on price (${product.price_text}) and product type suitability.`);
-  reasons.push(`Risk score ${scores.risk_score}/100 evaluating brand copyright, health supplements, shipping weight, and fragility.`);
+  reasons.push(`Trend: ${scores.trend_score}/100 (Rev: ${product.revenue_text}, Sales: ${product.item_sold_text}, Growth: ${product.revenue_growth_rate_text}).`);
+  reasons.push(`Laos Fit: ${scores.laos_fit_score}/100 (Avg Price: ${product.avg_unit_price_text || "N/A"}).`);
+  reasons.push(`Risk: ${scores.risk_score}/100.`);
+
+  if (decision === "reject") {
+    const rejectReasons = [];
+    if (scores.risk_score >= 60) {
+      rejectReasons.push(`High risk score (${scores.risk_score} >= 60) due to brand/supplement/bulky properties.`);
+    }
+    if (scores.laos_fit_score < 45) {
+      rejectReasons.push(`Low Laos market fit (${scores.laos_fit_score} < 45) due to high pricing or shipping size.`);
+    }
+    if (scores.final_score < 45) {
+      rejectReasons.push(`Low overall final score (${scores.final_score} < 45).`);
+    }
+    if (rejectReasons.length === 0) {
+      rejectReasons.push("Low performance across primary metrics.");
+    }
+    reasons.push("REJECTED: " + rejectReasons.join(" "));
+  } else if (decision === "shortlist") {
+    reasons.push("SHORTLISTED: Excellent market velocity, high compatibility with Laos shipping/price constraints, and minimal risk.");
+  } else {
+    // watch
+    const watchReasons = [];
+    if (product.revenue_growth_rate <= -50) {
+      watchReasons.push("Revenue growth is declining sharply (<= -50%).");
+    }
+    if (product.price_min_vnd > 700_000) {
+      watchReasons.push("Minimum price exceeds 700,000 VND limit.");
+    }
+    if (watchReasons.length > 0) {
+      reasons.push("WATCH: Kept on watchlist because " + watchReasons.join(" and "));
+    } else {
+      reasons.push("WATCH: Decent trend signals but moderate fit or risk flags require closer review.");
+    }
+  }
 
   return reasons.join(" ");
 }
@@ -230,7 +327,7 @@ async function main() {
       const trend_score = scoreTrend(product);
       const laos_fit_score = scoreLaosFit(product);
       const risk_score = scoreRisk(product);
-      const decisionResult = makeDecision({
+      const decisionResult = makeDecision(product, {
         trend_score,
         laos_fit_score,
         risk_score
@@ -249,7 +346,7 @@ async function main() {
         evaluated_at: new Date().toISOString()
       };
 
-      evaluation.reason = buildReason(product, evaluation);
+      evaluation.reason = buildReason(product, evaluation, decisionResult.decision);
       evaluation.raw_json = JSON.stringify({ product, evaluation });
 
       insertEvaluation.run(evaluation);
