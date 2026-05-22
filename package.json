@@ -32,7 +32,8 @@
     "inspect-product-filters": "node src/collector/inspect-product-filters.js",
     "apply-product-filter-preset": "node src/collector/apply-product-filter-preset.js",
     "run-keyword-batch": "node src/run-keyword-batch.js",
-    "export-batch-ranking": "node src/reports/export-batch-ranking.js"
+    "export-batch-ranking": "node src/reports/export-batch-ranking.js",
+    "export-manual-review-report": "node src/reports/export-manual-review-report.js"
   },
   "keywords": [],
   "author": "",
