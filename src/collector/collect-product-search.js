@@ -2,6 +2,12 @@ import { chromium } from "playwright";
 import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
+import {
+  initDb,
+  createCollectionRun,
+  finishCollectionRun,
+  insertProductSearchResults
+} from "../database/db.js";
 
 dotenv.config();
 
@@ -286,72 +292,108 @@ async function waitForParsedProducts(page) {
 async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
-  const browser = await chromium.connectOverCDP(CDP_ENDPOINT);
-  const context = browser.contexts()[0];
-
-  if (!context) {
-    throw new Error("No browser context found.");
-  }
-
-  const page = context.pages()[0] || await context.newPage();
-
-  page.setDefaultTimeout(ELEMENT_TIMEOUT);
-  page.setDefaultNavigationTimeout(PAGE_LOAD_TIMEOUT);
-
-  console.log("Navigating to:", TARGET_URL);
-
-  await page.goto(TARGET_URL, {
-    waitUntil: "domcontentloaded",
-    timeout: PAGE_LOAD_TIMEOUT
-  });
-
-  await page.waitForTimeout(10000);
-
-  console.log("Searching keyword:", KEYWORD);
-
-  const searchInput = await findSearchInput(page);
-
-  await searchInput.click();
-  await searchInput.fill("");
-  await searchInput.fill(KEYWORD);
-  await page.keyboard.press("Enter");
-
-  console.log("Waiting for product rows...");
-
-  const { products, tableText } = await waitForParsedProducts(page);
-
-  if (products.length === 0) {
-    await saveFailureDebug(page, `No product rows parsed. Products length is 0.`);
-    throw new Error(`No product rows parsed.`);
-  }
-
-  const output = {
+  const db = initDb();
+  const startedAt = new Date().toISOString();
+  
+  const runId = createCollectionRun(db, {
     source: "kalodata",
     market: "thailand",
-    page_url: page.url(),
-    keyword: KEYWORD,
-    collected_at: new Date().toISOString(),
-    parser: "product_search_table_v4_robust",
-    product_count: products.length,
-    products
-  };
+    page_url: TARGET_URL,
+    page_title: "Xếp hạng Sản phẩm trên TikTok ở Thái Lan",
+    source_section: "product_search",
+    status: "running",
+    started_at: startedAt,
+    note: `Searching keyword: ${KEYWORD}`
+  });
 
-  const outputPath = path.join(
-    OUTPUT_DIR,
-    `product-search-products-${Date.now()}.json`
-  );
+  let browser;
+  try {
+    browser = await chromium.connectOverCDP(CDP_ENDPOINT);
+    const context = browser.contexts()[0];
 
-  fs.writeFileSync(outputPath, JSON.stringify(output, null, 2), "utf8");
+    if (!context) {
+      throw new Error("No browser context found.");
+    }
 
-  console.log("Collected product search table.");
-  console.log("Keyword:", KEYWORD);
-  console.log("Products:", products.length);
-  console.log("Saved:", outputPath);
+    const page = context.pages()[0] || await context.newPage();
 
-  console.log("\nPreview:");
-  console.log(JSON.stringify(products.slice(0, 10), null, 2));
+    page.setDefaultTimeout(ELEMENT_TIMEOUT);
+    page.setDefaultNavigationTimeout(PAGE_LOAD_TIMEOUT);
 
-  await browser.close();
+    console.log("Navigating to:", TARGET_URL);
+
+    await page.goto(TARGET_URL, {
+      waitUntil: "domcontentloaded",
+      timeout: PAGE_LOAD_TIMEOUT
+    });
+
+    await page.waitForTimeout(10000);
+
+    console.log("Searching keyword:", KEYWORD);
+
+    const searchInput = await findSearchInput(page);
+
+    await searchInput.click();
+    await searchInput.fill("");
+    await searchInput.fill(KEYWORD);
+    await page.keyboard.press("Enter");
+
+    console.log("Waiting for product rows...");
+
+    const { products, tableText } = await waitForParsedProducts(page);
+
+    if (products.length === 0) {
+      await saveFailureDebug(page, `No product rows parsed. Products length is 0.`);
+      throw new Error(`No product rows parsed.`);
+    }
+
+    const collectedAt = new Date().toISOString();
+
+    const output = {
+      source: "kalodata",
+      market: "thailand",
+      page_url: page.url(),
+      keyword: KEYWORD,
+      collected_at: collectedAt,
+      parser: "product_search_table_v4_robust",
+      product_count: products.length,
+      products
+    };
+
+    const outputPath = path.join(
+      OUTPUT_DIR,
+      `product-search-products-${Date.now()}.json`
+    );
+
+    fs.writeFileSync(outputPath, JSON.stringify(output, null, 2), "utf8");
+
+    console.log("Collected product search table.");
+    console.log("Keyword:", KEYWORD);
+    console.log("Products:", products.length);
+    console.log("Saved:", outputPath);
+
+    // Save to SQLite
+    insertProductSearchResults(db, runId, products, collectedAt);
+    
+    // Update collection_runs title dynamically
+    const pageTitle = await page.title().catch(() => "Xếp hạng Sản phẩm trên TikTok ở Thái Lan");
+    db.prepare("UPDATE collection_runs SET page_title = ?, page_url = ? WHERE id = ?").run(pageTitle, page.url(), runId);
+    
+    finishCollectionRun(db, runId, "success", `Inserted ${products.length} products`);
+
+    console.log("Saved to SQLite: product_search_results table.");
+    console.log("Run ID:", runId);
+
+    console.log("\nPreview:");
+    console.log(JSON.stringify(products.slice(0, 10), null, 2));
+
+    await browser.close();
+  } catch (error) {
+    finishCollectionRun(db, runId, "failed", error.message);
+    throw error;
+  } finally {
+    db.close();
+  }
 }
 
 main().catch(async (error) => {

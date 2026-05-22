@@ -120,3 +120,73 @@ export function insertProducts(db, runId, products, collectedAt) {
 
   insertMany(products);
 }
+
+export function insertProductSearchResults(db, runId, products, collectedAt) {
+  const stmt = db.prepare(`
+    INSERT INTO product_search_results (
+      run_id,
+      keyword,
+      rank,
+      product_name,
+      price_text,
+      revenue_text,
+      revenue_growth_rate_text,
+      item_sold_text,
+      avg_unit_price_text,
+      most_viewed_video,
+      creator_count_text,
+      launch_date,
+      creator_conversion_rate_text,
+      video_revenue_text,
+      source_section,
+      collected_at,
+      raw_json
+    )
+    VALUES (
+      @run_id,
+      @keyword,
+      @rank,
+      @product_name,
+      @price_text,
+      @revenue_text,
+      @revenue_growth_rate_text,
+      @item_sold_text,
+      @avg_unit_price_text,
+      @most_viewed_video,
+      @creator_count_text,
+      @launch_date,
+      @creator_conversion_rate_text,
+      @video_revenue_text,
+      @source_section,
+      @collected_at,
+      @raw_json
+    )
+  `);
+
+  const insertMany = db.transaction((items) => {
+    for (const product of items) {
+      stmt.run({
+        run_id: runId,
+        keyword: product.keyword,
+        rank: product.rank,
+        product_name: product.product_name,
+        price_text: product.price,
+        revenue_text: product.revenue,
+        revenue_growth_rate_text: product.revenue_growth_rate,
+        item_sold_text: product.item_sold,
+        avg_unit_price_text: product.avg_unit_price,
+        most_viewed_video: product.most_viewed_video,
+        creator_count_text: product.creator_count,
+        launch_date: product.launch_date,
+        creator_conversion_rate_text: product.creator_conversion_rate,
+        video_revenue_text: product.video_revenue,
+        source_section: product.source_section,
+        collected_at: collectedAt,
+        raw_json: JSON.stringify(product)
+      });
+    }
+  });
+
+  insertMany(products);
+}
+

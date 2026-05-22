@@ -21,7 +21,9 @@
     "inspect-product": "node src/collector/inspect-product-page.js",
     "submit-product": "node src/collector/submit-product-page.js",
     "search-product": "node src/collector/search-product-page.js",
-    "collect-product-search": "node src/collector/collect-product-search.js"
+    "collect-product-search": "node src/collector/collect-product-search.js",
+    "migrate-product-search-results": "node src/database/migrate-product-search-results.js",
+    "check-product-search-db": "node src/database/check-product-search-db.js"
   },
   "keywords": [],
   "author": "",
