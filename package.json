@@ -24,7 +24,10 @@
     "collect-product-search": "node src/collector/collect-product-search.js",
     "migrate-product-search-results": "node src/database/migrate-product-search-results.js",
     "migrate-product-search-normalized-fields": "node src/database/migrate-product-search-normalized-fields.js",
-    "check-product-search-db": "node src/database/check-product-search-db.js"
+    "check-product-search-db": "node src/database/check-product-search-db.js",
+    "migrate-product-search-evaluations": "node src/database/migrate-product-search-evaluations.js",
+    "evaluate-product-search": "node src/evaluator/evaluate-product-search-results.js",
+    "check-product-search-evaluations": "node src/database/check-product-search-evaluations.js"
   },
   "keywords": [],
   "author": "",
