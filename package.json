@@ -27,7 +27,8 @@
     "check-product-search-db": "node src/database/check-product-search-db.js",
     "migrate-product-search-evaluations": "node src/database/migrate-product-search-evaluations.js",
     "evaluate-product-search": "node src/evaluator/evaluate-product-search-results.js",
-    "check-product-search-evaluations": "node src/database/check-product-search-evaluations.js"
+    "check-product-search-evaluations": "node src/database/check-product-search-evaluations.js",
+    "export-product-search-report": "node src/reports/export-product-search-report.js"
   },
   "keywords": [],
   "author": "",
