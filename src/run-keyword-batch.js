@@ -1,29 +1,36 @@
 import { getDb } from "./database/db.js";
+import { KEYWORD_BATCHES } from "./config/product-keyword-batches.js";
 import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 
 const OUTPUT_DIR = "data/exports";
-const KEYWORDS = [
-  "กระเป๋า",
-  "พัดลม",
-  "กล่องเก็บของ",
-  "ไม้ถูพื้น",
-  "ชั้นวางของ",
-  "โคมไฟ",
-  "ขวดน้ำ"
-];
 
 async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const summary = [];
   const db = getDb();
 
-  console.log(`Starting keyword batch run with ${KEYWORDS.length} keywords...`);
+  // Load configuration from environment variables
+  const keywordBatchName = process.env.KEYWORD_BATCH || "laos_home_lifestyle_v1";
+  const presetName = process.env.PRESET_NAME || "laos_safe_product_v0";
 
-  for (const keyword of KEYWORDS) {
+  console.log(`Loading keyword batch: ${keywordBatchName}`);
+  console.log(`Using filter preset: ${presetName}`);
+
+  const keywordBatch = KEYWORD_BATCHES[keywordBatchName];
+  if (!keywordBatch) {
+    throw new Error(`Keyword batch "${keywordBatchName}" not found in config.`);
+  }
+
+  console.log(`Starting keyword batch run with ${keywordBatch.length} keywords...`);
+
+  for (const item of keywordBatch) {
+    const keyword = item.keyword;
+    const note = item.note || "";
+
     console.log(`\n==================================================`);
-    console.log(`PROCESSING KEYWORD: ${keyword}`);
+    console.log(`PROCESSING KEYWORD: ${keyword} (${note})`);
     console.log(`==================================================`);
 
     const started_at = new Date().toISOString();
@@ -41,7 +48,7 @@ async function main() {
         env: {
           ...process.env,
           SEARCH_KEYWORD: keyword,
-          PRESET_NAME: "laos_safe_product_v0"
+          PRESET_NAME: presetName
         },
         stdio: "inherit"
       });
@@ -127,6 +134,9 @@ async function main() {
 
       summary.push({
         keyword,
+        keyword_note: note,
+        keyword_batch: keywordBatchName,
+        preset_name: presetName,
         status,
         products_parsed: productsParsed,
         run_id: runId,
@@ -157,6 +167,9 @@ async function main() {
     const finished_at = new Date().toISOString();
     summary.push({
       keyword,
+      keyword_note: note,
+      keyword_batch: keywordBatchName,
+      preset_name: presetName,
       status,
       products_parsed: productsParsed,
       run_id: runId,
@@ -186,6 +199,7 @@ async function main() {
   console.log(`Summary JSON saved to: ${summaryPath}`);
   console.table(summary.map(s => ({
     keyword: s.keyword,
+    note: s.keyword_note,
     status: s.status,
     products: s.products_parsed,
     run_id: s.run_id,
