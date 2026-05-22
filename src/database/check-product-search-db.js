@@ -14,7 +14,7 @@ const runs = db
       finished_at,
       note
     FROM collection_runs
-    WHERE source_section = 'product_search'
+    WHERE source_section IN ('product_search', 'product_filter_preset')
     ORDER BY id DESC
     LIMIT 5
   `)

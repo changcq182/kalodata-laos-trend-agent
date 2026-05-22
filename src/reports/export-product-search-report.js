@@ -32,7 +32,7 @@ async function main() {
     .prepare(`
       SELECT id
       FROM collection_runs
-      WHERE status = 'success' AND source_section = 'product_search'
+      WHERE status = 'success' AND source_section IN ('product_search', 'product_filter_preset')
       ORDER BY id DESC
       LIMIT 1
     `)

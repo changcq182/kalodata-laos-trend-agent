@@ -28,7 +28,9 @@
     "migrate-product-search-evaluations": "node src/database/migrate-product-search-evaluations.js",
     "evaluate-product-search": "node src/evaluator/evaluate-product-search-results.js",
     "check-product-search-evaluations": "node src/database/check-product-search-evaluations.js",
-    "export-product-search-report": "node src/reports/export-product-search-report.js"
+    "export-product-search-report": "node src/reports/export-product-search-report.js",
+    "inspect-product-filters": "node src/collector/inspect-product-filters.js",
+    "apply-product-filter-preset": "node src/collector/apply-product-filter-preset.js"
   },
   "keywords": [],
   "author": "",
