@@ -5,7 +5,18 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "cdp-check": "node src/collector/connect-cdp.js"
+    "cdp-check": "node src/collector/connect-cdp.js",
+    "inspect-page": "node src/collector/inspect-current-page.js",
+    "open-products": "node src/collector/open-products-section.js",
+    "scan-clickables": "node src/collector/scan-clickables.js",
+    "scan-app": "node src/collector/scan-app-structure.js",
+    "collect-explore-products": "node src/collector/collect-explore-top-products.js",
+    "init-db": "node src/database/init-db.js",
+    "check-db": "node src/database/check-db.js",
+    "migrate-normalized-fields": "node src/database/migrate-normalized-product-fields.js",
+    "migrate-evaluations": "node src/database/migrate-evaluations.js",
+    "evaluate-products": "node src/evaluator/evaluate-products.js",
+    "export-report": "node src/reports/export-evaluation-report.js"
   },
   "keywords": [],
   "author": "",
